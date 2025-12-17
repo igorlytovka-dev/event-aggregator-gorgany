@@ -1,0 +1,36 @@
+app:
+  name: "Event Aggregator API"
+  version: "1.0.0"
+  gorgany:
+    validate: false
+  server:
+    port: 8080
+    host: "http://localhost:8080"
+    timezone: "UTC"
+
+databases:
+  default:
+    driver: "postgres_gorm"
+    host: "${DB_HOST}"
+    port: "${DB_PORT}"
+    db: "${DB_NAME}"
+    username: "${DB_USER}"
+    password: "${DB_PASSWORD}"
+    ssl: "${DB_SSL:-disable}"
+    log: true
+    prefer_simple_protocol: true
+
+api:
+  token: "${API_TOKEN}"
+
+logging:
+  level: "info"
+  format: "text"
+  output: "stdout"
+
+http:
+  security:
+    file:
+      maxSizeMB: 10
+    body:
+      maxSizeMB: 10
