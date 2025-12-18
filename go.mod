@@ -4,7 +4,7 @@ go 1.24.0
 
 require (
 	github.com/google/uuid v1.6.0
-	github.com/gorganyio/gorgany v0.0.0
+	github.com/gorganyio/gorgany v1.1.8-beta
 	github.com/spf13/viper v1.21.0
 	gorm.io/gorm v1.31.0
 )
@@ -46,5 +46,3 @@ require (
 	golang.org/x/tools v0.37.0 // indirect
 	gorm.io/driver/postgres v1.6.0 // indirect
 )
-
-replace github.com/gorganyio/gorgany => ../gorgany
