@@ -1,241 +1,356 @@
-# Event Aggregator API (Gorgany)
+# Event Aggregator API - Developer Guide
 
-A high-performance event aggregation system built with the Gorgany Go framework. This API receives, stores, and retrieves event data from multiple sites, with all data persisted in PostgreSQL.
+## Overview
 
-This is a Go port of the original Cloudflare Workers + Hono implementation.
+Event Aggregator API collects and stores analytics events from websites. Built with Go and the Gorgany framework.
 
-## Features
+---
 
-- **Fast & Scalable**: Built on Go with Gorgany framework
-- **Type-Safe**: Full Go type safety with validation
-- **Secure**: Bearer token authentication for all API endpoints
-- **CORS Support**: Configured for cross-origin requests
-- **Filtering & Pagination**: Advanced query capabilities for event retrieval
-
-## Tech Stack
-
-- **Runtime**: Go 1.24+
-- **Framework**: Gorgany
-- **Validation**: go-playground/validator
-- **Database**: PostgreSQL (via GORM)
-- **Router**: Chi
-
-## Prerequisites
-
-- Go 1.24+
-- PostgreSQL database (or Supabase)
-
-## Setup Instructions
-
-### 1. Install Dependencies
+## Quick Start
 
 ```bash
-cd event-aggregator-gorgany
-go mod tidy
-```
+# 1. Start PostgreSQL
+docker-compose up -d postgres
 
-### 2. Configure Environment Variables
+# 2. Configure environment
+cp .env.example .env
+# Edit .env with your credentials
 
-1. Copy `.env.example` to `.env`:
-   ```bash
-   cp .env.example .env
-   ```
+# 3. Install dependencies
+go mod download
 
-2. Edit `.env` and add your actual values:
-   ```
-   DB_HOST=your_database_host
-   DB_PORT=5432
-   DB_NAME=your_database_name
-   DB_USER=your_database_user
-   DB_PASSWORD=your_database_password
-   API_TOKEN=your_secure_api_token_here
-   ```
+# 4. Run migrations
+go run cmd/cli.go db:migrate up
 
-### 3. Run Database Migration
+# 5. Seed sample data (optional)
+go run cmd/cli.go db:seed
 
-```bash
-go run cmd/cli.go migrate
-```
-
-### 4. Run Development Server
-
-```bash
+# 6. Start server
 go run cmd/server.go
 ```
 
-The API will be available at `http://localhost:8080`
+Server runs at `http://localhost:8080`
 
-## API Endpoints
-
-### POST /api/events
-
-Create a new event.
-
-**Headers:**
-- `Authorization: Bearer <token>` (required)
-- `Content-Type: application/json`
-
-**Request Body:**
-```json
-{
-  "event_name": "page_view",
-  "site": "example.com",
-  "session_id": "550e8400-e29b-41d4-a716-446655440000",
-  "visitor_id": "550e8400-e29b-41d4-a716-446655440001",
-  "event_type": "custom",
-  "url": "https://example.com/page",
-  "user_agent": "Mozilla/5.0...",
-  "ip": "192.168.1.1",
-  "referrer": "https://google.com",
-  "metadata": {
-    "custom_field": "value"
-  }
-}
-```
-
-**Response (201):**
-```json
-{
-  "success": true,
-  "event": {
-    "id": "event-id",
-    "event_name": "page_view",
-    "site": "example.com",
-    "session_id": "550e8400-e29b-41d4-a716-446655440000",
-    "created_at": "2024-01-01T00:00:00Z"
-  }
-}
-```
-
-### GET /api/events
-
-Retrieve events with optional filters.
-
-**Headers:**
-- `Authorization: Bearer <token>` (required)
-
-**Query Parameters:**
-- `site` (optional): Filter by site/domain
-- `event_name` (optional): Filter by event name
-- `start_date` (optional): Start date for date range filter (ISO 8601)
-- `end_date` (optional): End date for date range filter (ISO 8601)
-- `limit` (optional): Number of events to return (default: 100, max: 1000)
-- `offset` (optional): Offset for pagination (default: 0)
-
-**Example Request:**
-```
-GET /api/events?site=example.com&event_name=page_view&limit=50
-```
-
-**Response (200):**
-```json
-{
-  "success": true,
-  "events": [
-    {
-      "id": "event-id",
-      "event_name": "page_view",
-      "site": "example.com",
-      "session_id": "session-id",
-      "visitor_id": "visitor-id",
-      "event_type": "custom",
-      "user_agent": "Mozilla/5.0...",
-      "ip": "192.168.1.1",
-      "referrer": "https://google.com",
-      "url": "https://example.com/page",
-      "metadata": {},
-      "created_at": "2024-01-01T00:00:00Z"
-    }
-  ],
-  "total": 150,
-  "limit": 50,
-  "offset": 0
-}
-```
-
-### GET /health
-
-Health check endpoint (no authentication required).
-
-**Response (200):**
-```json
-{
-  "status": "healthy",
-  "timestamp": "2024-01-01T00:00:00.000Z"
-}
-```
-
-## Database Schema
-
-The events table structure:
-
-```sql
-CREATE TABLE events (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    site VARCHAR(255) NOT NULL,
-    session_id UUID NOT NULL,
-    visitor_id UUID NOT NULL,
-    event_type VARCHAR(50) NOT NULL,
-    event_name VARCHAR(255),
-    ip INET,
-    user_agent TEXT,
-    url TEXT NOT NULL,
-    referrer TEXT,
-    metadata JSONB DEFAULT '{}'::jsonb,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-```
-
-Indexes are created for optimal query performance on commonly filtered fields.
+---
 
 ## Project Structure
 
 ```
 event-aggregator-gorgany/
 ├── cmd/
-│   ├── server.go          # HTTP server entry point
-│   └── cli.go             # CLI commands entry point
+│   ├── server.go              # HTTP server entry point
+│   └── cli.go                 # CLI commands entry point
+│
 ├── pkg/
-│   ├── model/             # Data models
-│   │   └── event.go       # Event model and DTOs
-│   ├── controller/        # HTTP controllers
+│   ├── model/                 # Data structures
+│   │   └── event.go           # Event model and DTOs
+│   │
+│   ├── controller/            # HTTP handlers
 │   │   ├── event_controller.go
 │   │   └── health_controller.go
-│   ├── service/           # Business logic
+│   │
+│   ├── service/               # Business logic
 │   │   └── event_service.go
-│   ├── middleware/        # Custom middleware
+│   │
+│   ├── middleware/            # Request interceptors
 │   │   └── bearer_auth_middleware.go
-│   └── provider/          # Dependency injection
+│   │
+│   └── provider/              # Dependency injection
 │       ├── bootstrapper.go
 │       └── migration_provider.go
-├── config/
-│   └── config.yaml        # Application configuration
-├── migrations/            # Database migrations
-│   └── 001_create_events_table.go
-├── .env                   # Environment variables
-├── .env.example           # Environment template
-├── go.mod                 # Go module file
-└── README.md              # This file
+│
+├── migrations/                # Database migrations
+├── seeders/                   # Database seeders
+├── config/config.yaml         # App configuration
+└── .env                       # Environment variables
 ```
 
-## Security Considerations
+---
 
-1. **API Token**: Use a strong, randomly generated token for production
-2. **HTTPS**: Use HTTPS in production (configure via reverse proxy)
-3. **Input Validation**: All inputs are validated using go-playground/validator
-4. **SQL Injection**: Protected by GORM's parameterized queries
+## Configuration
 
-## Comparison with Original (Hono/Cloudflare Workers)
+### Environment Variables (`.env`)
 
-| Feature | Original (Hono) | Gorgany |
-|---------|-----------------|---------|
-| Runtime | Cloudflare Workers | Go binary |
-| Framework | Hono | Gorgany |
-| Database | Supabase (via REST) | PostgreSQL (via GORM) |
-| Validation | Zod | go-playground/validator |
-| Auth | Custom middleware | Custom middleware |
-| Deployment | Edge (Cloudflare) | Traditional server |
+```bash
+# Database (Local PostgreSQL)
+DB_HOST=localhost
+DB_PORT=5432
+DB_NAME=events_db
+DB_USER=postgres
+DB_PASSWORD=password
+DB_SSL=disable
 
-## License
+# Database (Supabase)
+# DB_HOST=db.xxxx.supabase.co
+# DB_PORT=5432
+# DB_NAME=postgres
+# DB_USER=postgres
+# DB_PASSWORD=your_password
+# DB_SSL=require
 
-MIT License
+# API
+API_TOKEN=your_secure_token
+MODE=dev
+```
+
+### App Config (`config/config.yaml`)
+
+Key settings:
+- `app.server.port` - HTTP port (default: 8080)
+- `databases.default` - Database connection
+- `api.token` - API authentication token
+
+---
+
+## API Endpoints
+
+### Health Check
+
+```bash
+GET /api/health
+```
+
+Response:
+```json
+{"status": "healthy", "timestamp": "2025-12-18T07:00:00Z"}
+```
+
+### Create Event
+
+```bash
+POST /api/events
+Authorization: Bearer <API_TOKEN>
+Content-Type: application/json
+
+{
+  "event_name": "page_view",
+  "site": "example.com",
+  "session_id": "550e8400-e29b-41d4-a716-446655440000",
+  "url": "https://example.com/page",
+  "event_type": "pageview",
+  "metadata": {"page_title": "Home"}
+}
+```
+
+Response (201):
+```json
+{
+  "success": true,
+  "event": {
+    "id": "uuid",
+    "event_name": "page_view",
+    "site": "example.com",
+    "session_id": "uuid",
+    "created_at": "2025-12-18T07:00:00Z"
+  }
+}
+```
+
+### List Events
+
+```bash
+GET /api/events?site=example.com&limit=50
+Authorization: Bearer <API_TOKEN>
+```
+
+Query Parameters:
+| Parameter | Description |
+|-----------|-------------|
+| `site` | Filter by site domain |
+| `event_name` | Filter by event name |
+| `start_date` | Filter from date (RFC3339) |
+| `end_date` | Filter to date (RFC3339) |
+| `limit` | Max results (default: 100, max: 1000) |
+| `offset` | Pagination offset |
+
+Response (200):
+```json
+{
+  "success": true,
+  "events": [...],
+  "total": 150,
+  "limit": 50,
+  "offset": 0
+}
+```
+
+---
+
+## Database
+
+### Event Model
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `id` | UUID | Primary key (auto-generated) |
+| `site` | string | Website domain |
+| `session_id` | UUID | Browser session ID |
+| `visitor_id` | UUID | Unique visitor ID |
+| `event_type` | string | Event category (pageview, click, custom) |
+| `event_name` | string | Specific event name |
+| `url` | string | Page URL |
+| `referrer` | string | Referrer URL |
+| `ip` | string | Client IP address |
+| `user_agent` | string | Browser user agent |
+| `metadata` | JSONB | Custom event data |
+| `created_at` | timestamp | Event timestamp |
+
+### Migrations
+
+```bash
+# Run all pending migrations
+go run cmd/cli.go db:migrate up
+
+# Rollback last migration
+go run cmd/cli.go db:migrate down
+```
+
+### Seeders
+
+```bash
+# Seed sample data
+go run cmd/cli.go db:seed
+```
+
+---
+
+## Adding New Features
+
+### 1. Add a New Endpoint
+
+**Step 1: Create/update model** (`pkg/model/`)
+```go
+type MyRequest struct {
+    Name string `json:"name" validate:"required"`
+}
+```
+
+**Step 2: Add service method** (`pkg/service/`)
+```go
+func (s *EventService) MyMethod(req *model.MyRequest) error {
+    // Business logic here
+    return nil
+}
+```
+
+**Step 3: Add controller handler** (`pkg/controller/`)
+```go
+func (c *EventController) MyHandler(message core.HttpMessage) {
+    // Parse request, call service, return response
+    message.Response().JSON(response, 200)
+}
+```
+
+**Step 4: Register route** (in controller's `GetRoutes()`)
+```go
+&router.RouteConfig{
+    Path:    "/my-endpoint",
+    Method:  core.POST,
+    Handler: c.MyHandler,
+    Namespace: string(core.Api),
+}
+```
+
+### 2. Add a New Migration
+
+Create `migrations/002_add_column.go`:
+```go
+package migrations
+
+import "gorm.io/gorm"
+
+type AddColumnMigration struct{}
+
+func (m *AddColumnMigration) Name() string {
+    return "002_add_column"
+}
+
+func (m *AddColumnMigration) Up(db *gorm.DB) error {
+    return db.Exec("ALTER TABLE events ADD COLUMN new_field VARCHAR(255)").Error
+}
+
+func (m *AddColumnMigration) Down(db *gorm.DB) error {
+    return db.Exec("ALTER TABLE events DROP COLUMN new_field").Error
+}
+```
+
+Register in `pkg/provider/migration_provider.go`:
+```go
+dataContext.AddMigration(&migrations.AddColumnMigration{})
+```
+
+### 3. Add Middleware
+
+Create `pkg/middleware/my_middleware.go`:
+```go
+type MyMiddleware struct{}
+
+func (m *MyMiddleware) Handle(next func(core.HttpMessage)) func(core.HttpMessage) {
+    return func(message core.HttpMessage) {
+        // Before handler
+        next(message)
+        // After handler
+    }
+}
+```
+
+Apply to route:
+```go
+Middlewares: []core.IMiddleware{&middleware.MyMiddleware{}}
+```
+
+---
+
+## CLI Commands
+
+| Command | Description |
+|---------|-------------|
+| `go run cmd/server.go` | Start HTTP server |
+| `go run cmd/cli.go db:migrate up` | Run migrations |
+| `go run cmd/cli.go db:migrate down` | Rollback migration |
+| `go run cmd/cli.go db:seed` | Seed database |
+
+---
+
+## Testing
+
+```bash
+# Health check
+curl http://localhost:8080/api/health
+
+# Create event
+curl -X POST http://localhost:8080/api/events \
+  -H "Authorization: Bearer your_token" \
+  -H "Content-Type: application/json" \
+  -d '{"event_name":"test","site":"example.com","session_id":"550e8400-e29b-41d4-a716-446655440000","url":"https://example.com"}'
+
+# List events
+curl -H "Authorization: Bearer your_token" \
+  "http://localhost:8080/api/events?site=example.com&limit=10"
+```
+
+---
+
+## Deployment
+
+### Using Supabase
+
+1. Create project at https://supabase.com
+2. Get connection details from **Project Settings → Database**
+3. Update `.env`:
+   ```bash
+   DB_HOST=db.xxxx.supabase.co
+   DB_PORT=5432
+   DB_NAME=postgres
+   DB_USER=postgres
+   DB_PASSWORD=your_password
+   DB_SSL=require
+   ```
+4. Run migrations: `go run cmd/cli.go db:migrate up`
+
+### Build for Production
+
+```bash
+go build -o event-aggregator cmd/server.go
+./event-aggregator
+```
